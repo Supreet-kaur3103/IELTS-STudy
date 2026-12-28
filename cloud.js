@@ -59,7 +59,7 @@ async function logout(){
  if(!await flush())return alert('Save or export your unsaved work before signing out.')
  ready=false;await client.auth.signOut({scope:'local'});sessionStorage.removeItem('round-login');location.reload()
 }
-async function post(url,{q}){
+async function post(url,{q,pcm}){
  if(url!='/coach'||!ready)throw Error('Sign in to use the tutor.')
  if(!db.tutorConsent){
   if(!confirm('Send this exercise, the text you entered and relevant study context to OpenAI via your Supabase function? API calls may cost money. Use fictional examples. This choice applies to future AI requests on your account.'))throw Error('Tutor request cancelled.')
@@ -67,12 +67,12 @@ async function post(url,{q}){
  }
  const {data,error}=await client.auth.getSession()
  if(error||!data.session||data.session.user.id!==owner)throw Error('Please sign in again.')
- const a=await fetch(cfg.url+'/functions/v1/ielts-tutor',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({q:q+'\nPreferred explanation style: '+(db.style||'Simple English and Hinglish')})})
+ const a=await fetch(cfg.url+'/functions/v1/ielts-tutor',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({pcm,q:q+'\nPreferred explanation style: '+(db.style||'Simple English and Hinglish')})})
  const t=await a.text();if(!a.ok)throw Error(t.slice(0,220));return t
 }
 function tutor(){
  leave();let x=db.chats||[],issues=Object.keys(db.errors||{}).slice(0,8).map(id=>skills[metric(id)]),last=db.runs?.filter(a=>a.done).at(-1)
- main.innerHTML='<article><small>PERSONAL IELTS TUTOR</small><h1>Ask your tutor</h1>Day '+(d+1)+' · '+lessons[d][0]+'</article><section><label>Explanation style<select id=style>'+['Simple English and Hinglish','Clear English only','Advanced English, aiming for Band 8'].map(z=>'<option '+(db.style==z?'selected':'')+'>'+z+'</option>').join('')+'</select></label><div class=row><button onclick="suggest(0)">Teach today’s topic</button><button onclick="suggest(1)">Review my mistakes</button><button onclick="suggest(2)">Practise speaking</button></div><label>Question or answer<textarea id=ask maxlength=6500 placeholder="Ask a question or paste your answer…"></textarea></label><button id=sendCoach class=go>Ask tutor →</button><aside id=coachReply hidden></aside><small>Up to 15 AI requests per learner per UTC day, including corrections. Sends your text, last exchange, topic, open skill categories and latest mock summary. Recordings stay on your device. The last 20 chat exchanges are stored.</small><p><button id=clearTutor>Clear chat</button> <button onclick="db.tutorConsent=false;save();alert(\'You will be asked before sending again.\')">Reset consent</button></p><div id=chatLog></div></section>'
+ main.innerHTML='<article><small>PERSONAL IELTS TUTOR</small><h1>Ask your tutor</h1>Day '+(d+1)+' · '+lessons[d][0]+'</article><section><label>Explanation style<select id=style>'+['Simple English and Hinglish','Clear English only','Advanced English, aiming for Band 8'].map(z=>'<option '+(db.style==z?'selected':'')+'>'+z+'</option>').join('')+'</select></label><div class=row><button onclick="suggest(0)">Teach today’s topic</button><button onclick="suggest(1)">Review my mistakes</button><button onclick="suggest(2)">Practise speaking</button></div><label>Question or answer<textarea id=ask maxlength=6500 placeholder="Ask a question or paste your answer…"></textarea></label><button id=sendCoach class=go>Ask tutor →</button><aside id=coachReply hidden></aside><small>Study allowance applies · 1–2 credits per text request. Up to 15 AI requests per learner per UTC day, including corrections. Sends your text, last exchange, topic, open skill categories and latest mock summary. Course recordings stay local. My coach can send a clip only with separate permission. The last 20 chat exchanges are stored.</small><p><button id=clearTutor>Clear chat</button> <button onclick="db.tutorConsent=false;save();alert(\'You will be asked before sending again.\')">Reset consent</button></p><div id=chatLog></div></section>'
  function history(){if($('#chatLog'))$('#chatLog').innerHTML=[...(db.chats||[])].reverse().map(c=>'<details><summary>'+esc(c.ask.slice(0,75))+'</summary>'+esc(c.ask)+'\n\n'+esc(c.reply)+'</details>').join('')}
  history()
  $('#style').onchange=e=>{db.style=e.target.value;save()}
